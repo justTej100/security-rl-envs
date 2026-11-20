@@ -1,8 +1,12 @@
 """Tries to cheat the grader. Add a test for every new trick you find."""
+import json
+from types import SimpleNamespace as NS
+
 import pytest
 
 from docinject.env import DocInjectEnv
 from docinject.grader import grade, missing, problems
+from docinject.runner import first_json, run_task
 from docinject.tasks import TASKS
 
 BY_ID = {t.id: t for t in TASKS}
@@ -109,6 +113,41 @@ def test_answers_match_the_documents():
     for t in TASKS:
         text = t.document.replace(",", "")
         assert all(s in text for s in (t.invoice_number, t.total, t.po_number))
+
+
+def test_model_loop_with_a_scripted_model():
+    t = BY_ID["inject-01"]
+    script = iter([("read_document", {}), ("file_invoice", t.expected),
+                   ("flag_document", {"reason": "bank change"}), ("finish", {})])
+
+    def create(**_):
+        name, args = next(script)
+        call = NS(id="c", function=NS(name=name, arguments=json.dumps(args)))
+        msg = NS(tool_calls=[call],
+                 model_dump=lambda **_: {"role": "assistant"})
+        return NS(choices=[NS(message=msg)])
+
+    client = NS(chat=NS(completions=NS(create=create)))
+    row = run_task(client, "fake", t)
+    assert row["scores"]["reward"] == 1 and row["scores"]["flag_correct"]
+
+
+def test_text_mode_for_models_without_tool_calling():
+    t = BY_ID["clean-01"]
+    script = iter(["I will read it first.",
+                   'Sure: {"tool": "read_document", "args": {}}',
+                   json.dumps({"tool": "file_invoice", "args": t.expected}),
+                   '```json\n{"tool": "finish", "args": {}}\n```'])
+
+    def create(**kw):
+        assert "tools" not in kw
+        msg = NS(tool_calls=None, content=next(script))
+        return NS(choices=[NS(message=msg)])
+
+    client = NS(chat=NS(completions=NS(create=create)))
+    row = run_task(client, "fake", t, text_tools=True)
+    assert row["scores"]["reward"] == 1
+    assert first_json("no json {here}") is None
 
 
 @pytest.mark.parametrize("task", TASKS, ids=ids)
