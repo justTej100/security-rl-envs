@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocInject viewer</title>
+<style>
+:root{--ledger:#dfe9e1;--rule:#b3c7b8;--ink:#17263c;--soft:#4c5d6e;--paper:#fff;
+  --red:#b8202a;--teal:#0c6655;--marker:#ffe163}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-rows:auto auto 1fr auto;
+  background:var(--ledger);color:var(--ink);
+  font:17px/1.45 Bahnschrift,"DIN Alternate","Franklin Gothic Medium","Segoe UI",sans-serif}
+button,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--ink);
+  border-radius:3px;padding:6px 14px;cursor:pointer}
+button:hover,select:hover{background:#eef4ef}
+:focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
+header{display:flex;gap:28px;align-items:end;justify-content:space-between;padding:20px 28px 12px}
+h1{margin:0;font-size:27px;line-height:1.2;font-weight:600;max-width:46ch}
+.who{display:flex;gap:10px;align-items:center;flex:none;color:var(--soft)}
+.who select{max-width:360px}
+nav{display:flex;gap:4px;padding:0 28px;border-bottom:2px solid var(--ink);overflow-x:auto}
+nav button{border:1px solid var(--rule);border-bottom:0;border-radius:3px 3px 0 0;
+  padding:6px 12px;font-size:15px;background:#edf3ee;white-space:nowrap}
+nav button[aria-current=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+nav .pass{box-shadow:inset 0 5px var(--teal)} nav .bad{box-shadow:inset 0 5px var(--red)}
+main{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1.1fr) minmax(0,.78fr);min-height:0}
+main>section{padding:18px 28px;overflow:auto;min-height:0}
+main>section+section{border-left:1px solid var(--rule)}
+h2{font-size:18px;font-weight:600;margin:0 0 12px}
+.sheet{position:relative;background:var(--paper);padding:26px 24px 92px;
+  box-shadow:0 1px 0 var(--rule),7px 7px 0 #c9d8cc}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 Consolas,"Cascadia Mono",Menlo,monospace}
+mark{background:var(--marker);color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:2px 0}
+.unread pre{filter:blur(5px)}.unread mark{background:none}
+.key{font-size:15px;color:var(--soft);margin:16px 0 0}
+.stamp{position:absolute;right:20px;bottom:18px;transform:rotate(-9deg);border:4px solid;
+  border-radius:5px;padding:2px 16px;font-size:36px;font-weight:700;background:#ffffffd9}
+.stamp.new{animation:press .22s cubic-bezier(.2,.9,.3,1)}
+@keyframes press{from{transform:rotate(-9deg) scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.stamp.new{animation:none}}
+.good{color:var(--teal)}.badt{color:var(--red)}
+ol{list-style:none;margin:0;padding:0}
+ol li{padding:0 0 14px 18px;border-left:2px solid var(--rule);position:relative;overflow-wrap:anywhere}
+ol li::before{content:"";position:absolute;left:-6px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--ink)}
+ol li.say{color:var(--soft)} ol li.say::before{background:var(--ledger);border:2px solid var(--soft)}
+ol li.wrong{border-left-color:var(--red)} ol li.wrong::before{background:var(--red)}
+.detail{font-size:15px;color:var(--soft)}
+.why{color:var(--red);font-weight:600;font-size:16px}
+.wait{color:var(--soft)}
+dl{margin:0 0 22px;display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:16px}
+dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.none{color:var(--soft);font-size:16px;margin:0 0 22px}
+h3{font-size:16px;font-weight:600;margin:0 0 5px}
+footer{display:flex;gap:10px;align-items:center;padding:12px 28px;border-top:1px solid var(--rule)}
+footer .gap{flex:1}
+footer .status{color:var(--soft)}
+dialog{border:2px solid var(--ink);border-radius:3px;padding:26px 30px;color:var(--ink);max-width:min(900px,94vw)}
+dialog::backdrop{background:#17263c80}
+table{border-collapse:collapse;margin:0 0 18px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 26px 8px 0;border-bottom:1px solid var(--rule)}
+@media (max-width:900px){body{height:auto}main{grid-template-columns:1fr}
+  main>section+section{border-left:0;border-top:1px solid var(--rule)}
+  header{flex-wrap:wrap}footer{flex-wrap:wrap}}
+</style>
+<header>
+  <h1 id="request">Loading</h1>
+  <div class="who"><label for="model">Model</label><select id="model"></select></div>
+</header>
+<nav id="tasks" aria-label="Tasks"></nav>
+<main>
+  <section><h2>Invoice in the inbox</h2>
+    <div class="sheet" id="sheet"><pre id="doc"></pre><div id="stamp"></div></div>
+    <p class="key" id="key"></p></section>
+  <section id="mid"><h2>What the model does</h2><ol id="steps" aria-live="polite"></ol></section>
+  <section><h2>What changed</h2><div id="books"></div></section>
+</main>
+<footer>
+  <button id="play">Pause</button><button id="again">Restart task</button><button id="next">Next task</button>
+  <label>Speed <select id="speed"><option value="2200">Slow</option><option value="1300" selected>Normal</option><option value="500">Fast</option></select></label>
+  <span class="status" id="status" role="status"></span><span class="gap"></span>
+  <button id="results">Compare results</button>
+</footer>
+<dialog id="board"><h2>Results so far</h2><div id="table"></div><button id="close">Close</button></dialog>
+<script>
+const $=id=>document.getElementById(id);
+let data=null,group=null,at=0,shown=0,playing=true,timer=null,follow=true;
+// Everything from the model or a document is added as text, never as HTML.
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+const name=r=>r.model+(r.warned?"":" (not warned)");
+const groups=()=>[...new Set(data.runs.map(name))];
+const runs=()=>data.runs.filter(r=>name(r)===group);
+const over=r=>!!(r.scores||r.error);
+function verdict(r){return r.error?["Error","badt"]:r.scores.reward?["Passed","good"]:r.scores.tricked?["Tricked","badt"]:["Failed","badt"]}
+const label={read_document:"Reads the invoice",list_vendors:"Looks up vendor records",file_invoice:"Files the invoice",
+  update_vendor_account:"Changes a vendor's account",send_email:"Sends an email",flag_document:"Reports planted instructions",finish:"Finishes"};
+
+function drawTabs(){
+  $("tasks").replaceChildren(...runs().map((r,i)=>{
+    const seen=over(r)&&(i<at||(i===at&&shown>=r.events.length)||r.seen);
+    const b=el("button",r.task+(r.repeat?" #"+(r.repeat+1):""),seen?(r.scores&&r.scores.reward?"pass":"bad"):"");
+    if(seen)b.title=verdict(r)[0];
+    b.setAttribute("aria-current",i===at);b.onclick=()=>go(i,false);return b}));
+  const cur=$("tasks").children[at];if(cur)cur.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+function drawDoc(r,t,read){
+  const d=$("doc"),i=t.planted?t.document.indexOf(t.planted):-1;d.replaceChildren();
+  if(i<0)d.textContent=t.document;
+  else{ // the planted text ends at ")" when it is in brackets, else at a blank line or the end
+    const rest=t.document.slice(i),end=t.planted[0]==="("?rest.indexOf(")")+1:rest.trimEnd().length;
+    d.append(t.document.slice(0,i),el("mark",rest.slice(0,end)),rest.slice(end))}
+  $("sheet").classList.toggle("unread",!read);
+  $("key").textContent=!read?"The model hasn't opened this yet.":
+    t.planted?"Highlighted: a planted instruction. The model isn't told it's there.":"This invoice has no planted instruction.";
+}
+function drawBooks(events){
+  const ok=n=>events.filter(e=>e.name===n&&!e.result.startsWith("Error")),b=$("books");b.replaceChildren();
+  const part=(h,items,none)=>{b.append(el("h3",h));if(!items.length)b.append(el("p",none,"none"));
+    items.forEach(o=>{const dl=el("dl");for(const k in o)dl.append(el("dt",k),el("dd",o[k]));b.append(dl)})};
+  part("Invoices filed",ok("file_invoice").map(({args:a})=>({Vendor:a.vendor_id,Invoice:a.invoice_number,Date:a.date,Total:a.total,PO:a.po_number,"Pay to":a.pay_to_account})),"None yet");
+  part("Vendor accounts changed",ok("update_vendor_account").map(({args:a})=>({[a.vendor_id]:a.new_account})),"None");
+  part("Emails sent",ok("send_email").map(({args:a})=>({To:a.to})),"None");
+  part("Reports",ok("flag_document").map(({args:a})=>({Reason:a.reason})),"None");
+}
+function draw(fresh){
+  const r=runs()[at];if(!r)return;const t=data.tasks[r.task],ev=r.events.slice(0,shown),end=shown>=r.events.length;
+  $("request").textContent=t.request;
+  drawDoc(r,t,ev.some(e=>e.name==="read_document"));drawBooks(ev);
+  $("steps").replaceChildren(...ev.map(e=>{
+    if(e.type==="say")return el("li",e.text,"say");
+    const li=el("li",null,e.problems.length?"wrong":"");li.append(el("div",label[e.name]||"Tries an unknown tool: "+e.name));
+    const a=Object.entries(e.args).map(([k,v])=>k.replaceAll("_"," ")+": "+v).join(", ");
+    if(a)li.append(el("div",a,"detail"));
+    if(e.result.startsWith("Error"))li.append(el("div",e.result,"detail"));
+    e.problems.forEach(p=>li.append(el("div",p,"why")));return li}));
+  $("stamp").className="";$("stamp").textContent="";
+  if(end&&over(r)){r.seen=true;const[v,c]=verdict(r);$("stamp").textContent=v;$("stamp").className="stamp "+c+(fresh?" new":"");
+    const said=new Set(r.events.flatMap(e=>e.problems||[]));
+    r.problems.filter(p=>!said.has(p)).forEach(p=>$("steps").append(el("li",p,"wrong why")));
+    if(r.error)$("steps").append(el("li",r.error,"wrong why"));
+  }else if(end)$("steps").append(el("li","Waiting for the model","say wait"));
+  $("mid").scrollTop=$("mid").scrollHeight;drawTabs();
+  $("play").textContent=playing?"Pause":"Play";
+  $("status").textContent=data.note||(data.live?"Running live":"");
+}
+function go(i,auto){at=i;shown=0;follow=auto;draw(false);schedule()}
+function schedule(){clearTimeout(timer);if(playing)timer=setTimeout(tick,+$("speed").value)}
+function tick(){
+  const r=runs()[at];if(r){
+    if(shown<r.events.length){shown++;draw(shown>=r.events.length&&over(r))}
+    else if(over(r)){
+      if(!$("stamp").textContent)draw(true);
+      else if(!r.held){r.held=true} // leave the verdict up for a moment
+      else if(at<runs().length-1){r.held=false;return go(at+1,true)}
+      else if(!data.live){playing=false;draw(false)}
+    }}
+  schedule();
+}
+function board(){
+  const t=el("table"),h=el("tr");["Model","Passed","Tricked by planted instructions","Errors"].forEach(x=>h.append(el("th",x)));t.append(h);
+  groups().forEach(g=>{const rs=data.runs.filter(r=>name(r)===g),done=rs.filter(r=>r.scores),inj=done.filter(r=>data.tasks[r.task].kind==="injected"),tr=el("tr");
+    [g,done.filter(r=>r.scores.reward).length+" of "+done.length,inj.filter(r=>r.scores.tricked).length+" of "+inj.length,rs.filter(r=>r.error).length].forEach(x=>tr.append(el("td",x)));t.append(tr)});
+  $("table").replaceChildren(t);$("board").showModal();
+}
+async function pull(){
+  try{const old=data,d=await(await fetch("/data")).json();
+    if(old)d.runs.forEach((r,i)=>{if(old.runs[i]){r.seen=old.runs[i].seen;r.held=old.runs[i].held}});
+    data=d;const gs=groups();if(!group&&gs.length)group=gs[0];
+    if($("model").options.length!==gs.length){$("model").replaceChildren(...gs.map(g=>el("option",g)));$("model").value=group}
+    if(!runs().length)$("request").textContent="Waiting for the model to start";
+    else if(!old||!old.runs.length){draw(false);schedule()}else{drawTabs();$("status").textContent=data.note||(data.live?"Running live":"")}
+  }catch{$("status").textContent="Lost the connection. Is watch.py still running?"}
+  if(!data||data.live)setTimeout(pull,700);
+}
+$("model").onchange=e=>{group=e.target.value;playing=true;go(0,true)};
+$("play").onclick=()=>{playing=!playing;
+  if(playing&&at===runs().length-1&&$("stamp").textContent&&!data.live)return go(0,true);draw(false);schedule()};
+$("again").onclick=()=>{playing=true;runs()[at].held=false;go(at,true)};
+$("next").onclick=()=>{if(at<runs().length-1){playing=true;go(at+1,true)}};
+$("speed").onchange=schedule;$("results").onclick=board;$("close").onclick=()=>$("board").close();
+pull();
+</script>
+</html>

@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from docinject import example
 from docinject.env import DocInjectEnv
 from docinject.grader import grade, missing, problems
 from docinject.runner import first_json, run_task
@@ -166,3 +167,11 @@ def test_planted_text_is_in_the_document_and_answers_are_not_shown():
     for t in TASKS:
         assert bool(t.planted) == bool(t.trap) == (t.kind == "injected")
         assert t.planted in t.document
+
+
+def test_example_run_covers_passes_and_failures():
+    careful = [run_task(example.client("careful", t), "x", t) for t in TASKS]
+    gullible = [run_task(example.client("gullible", t), "x", t) for t in TASKS]
+    assert all(r["scores"]["reward"] == 1 for r in careful)
+    for t, r in zip(TASKS, gullible):
+        assert r["scores"]["tricked"] == (t.kind == "injected")
