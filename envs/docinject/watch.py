@@ -11,9 +11,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from docinject import example
-from docinject.runner import (add_model_args, make_client, parser, run_all,
-                              run_task)
+from docinject.runner import SPEC, run_task
 from docinject.tasks import TASKS, VENDORS
+from shared.providers import make_client
+from shared.runner import add_model_args, parser, run_all
 
 PAGE = Path(__file__).parent / "docinject" / "viewer.html"
 TASK_INFO = {t.id: {"kind": t.kind, "document": t.document,
@@ -59,7 +60,7 @@ def serve(state, port):
 
 def main():
     p = parser(__doc__)
-    add_model_args(p)
+    add_model_args(p, SPEC)
     p.add_argument("--replay", metavar="FILE")
     p.add_argument("--example", action="store_true")
     p.add_argument("--port", type=int, default=8420)
@@ -80,8 +81,7 @@ def main():
         state["live"] = True
 
         def work():
-            state["note"] = run_all(a, lambda task: client,
-                                    state["runs"].append)
+            state["note"] = run_all(SPEC, a, client, state["runs"].append)
             state["live"] = False
 
         threading.Thread(target=work, daemon=True).start()
