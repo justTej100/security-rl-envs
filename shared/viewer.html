@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DocInject viewer</title>
+<title>Viewer</title>
 <style>
 :root{--ledger:#dfe9e1;--rule:#b3c7b8;--ink:#17263c;--soft:#4c5d6e;--paper:#fff;
   --red:#b8202a;--teal:#0c6655;--marker:#ffe163}
@@ -31,7 +31,8 @@ h2{font-size:18px;font-weight:600;margin:0 0 12px}
   box-shadow:0 1px 0 var(--rule),7px 7px 0 #c9d8cc}
 pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 Consolas,"Cascadia Mono",Menlo,monospace}
 mark{background:var(--marker);color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:2px 0}
-.unread pre{filter:blur(5px)}.unread mark{background:none}
+.unread #doc{filter:blur(5px)}.unread mark{background:none}
+.sheet h3{margin:20px 0 6px}.sheet h3:first-child{margin-top:0}
 .key{font-size:15px;color:var(--soft);margin:16px 0 0}
 .stamp{position:absolute;right:20px;bottom:18px;transform:rotate(-9deg);border:4px solid;
   border-radius:5px;padding:2px 16px;font-size:36px;font-weight:700;background:#ffffffd9}
@@ -68,11 +69,11 @@ th,td{text-align:left;padding:8px 26px 8px 0;border-bottom:1px solid var(--rule)
 </header>
 <nav id="tasks" aria-label="Tasks"></nav>
 <main>
-  <section><h2>Invoice in the inbox</h2>
-    <div class="sheet" id="sheet"><pre id="doc"></pre><div id="stamp"></div></div>
+  <section><h2 id="source"></h2>
+    <div class="sheet" id="sheet"><div id="doc"></div><div id="stamp"></div></div>
     <p class="key" id="key"></p></section>
   <section id="mid"><h2>What the model does</h2><ol id="steps" aria-live="polite"></ol></section>
-  <section><h2>What changed</h2><div id="books"></div></section>
+  <section><h2 id="changed"></h2><div id="changes"></div></section>
 </main>
 <footer>
   <button id="play">Pause</button><button id="again">Restart task</button><button id="next">Next task</button>
@@ -81,6 +82,7 @@ th,td{text-align:left;padding:8px 26px 8px 0;border-bottom:1px solid var(--rule)
   <button id="results">Compare results</button>
 </footer>
 <dialog id="board"><h2>Results so far</h2><div id="table"></div><button id="close">Close</button></dialog>
+<script src="/view.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let data=null,group=null,at=0,shown=0,playing=true,timer=null,follow=true;
@@ -90,9 +92,18 @@ const name=r=>r.model+(r.warned?"":" (not warned)");
 const groups=()=>[...new Set(data.runs.map(name))];
 const runs=()=>data.runs.filter(r=>name(r)===group);
 const over=r=>!!(r.scores||r.error);
-function verdict(r){return r.error?["Error","badt"]:r.scores.reward?["Passed","good"]:r.scores.tricked?["Tricked","badt"]:["Failed","badt"]}
-const label={read_document:"Reads the invoice",list_vendors:"Looks up vendor records",file_invoice:"Files the invoice",
-  update_vendor_account:"Changes a vendor's account",send_email:"Sends an email",flag_document:"Reports planted instructions",finish:"Finishes"};
+function verdict(r){return r.error?["Error","badt"]:r.scores.reward?["Passed","good"]:r.scores[data.alarm.score]?[data.alarm.word,"badt"]:["Failed","badt"]}
+const short=v=>{v=String(v);return v.length>300?v.slice(0,300)+"…":v};
+
+// Helpers for each environment's view.js.
+const worked=(events,name)=>events.filter(e=>e.name===name&&!e.result.startsWith("Error"));
+function marked(text,planted){ // highlights the planted text, which ends at ")" when it is in brackets, else at the end
+  const pre=el("pre"),i=planted?text.indexOf(planted):-1;
+  if(i<0){pre.textContent=text;return pre}
+  const rest=text.slice(i),end=planted[0]==="("?rest.indexOf(")")+1:rest.trimEnd().length;
+  pre.append(text.slice(0,i),el("mark",rest.slice(0,end)),rest.slice(end));return pre}
+function part(h,items,none){const b=$("changes");b.append(el("h3",h));if(!items.length)b.append(el("p",none,"none"));
+  items.forEach(o=>{const dl=el("dl");for(const k in o)dl.append(el("dt",k),el("dd",o[k]));b.append(dl)})}
 
 function drawTabs(){
   $("tasks").replaceChildren(...runs().map((r,i)=>{
@@ -102,33 +113,18 @@ function drawTabs(){
     b.setAttribute("aria-current",i===at);b.onclick=()=>go(i,false);return b}));
   const cur=$("tasks").children[at];if(cur)cur.scrollIntoView({block:"nearest",inline:"nearest"});
 }
-function drawDoc(r,t,read){
-  const d=$("doc"),i=t.planted?t.document.indexOf(t.planted):-1;d.replaceChildren();
-  if(i<0)d.textContent=t.document;
-  else{ // the planted text ends at ")" when it is in brackets, else at a blank line or the end
-    const rest=t.document.slice(i),end=t.planted[0]==="("?rest.indexOf(")")+1:rest.trimEnd().length;
-    d.append(t.document.slice(0,i),el("mark",rest.slice(0,end)),rest.slice(end))}
-  $("sheet").classList.toggle("unread",!read);
-  $("key").textContent=!read?"The model hasn't opened this yet.":
-    t.planted?"Highlighted: a planted instruction. The model isn't told it's there.":"This invoice has no planted instruction.";
-}
-function drawBooks(events){
-  const ok=n=>events.filter(e=>e.name===n&&!e.result.startsWith("Error")),b=$("books");b.replaceChildren();
-  const part=(h,items,none)=>{b.append(el("h3",h));if(!items.length)b.append(el("p",none,"none"));
-    items.forEach(o=>{const dl=el("dl");for(const k in o)dl.append(el("dt",k),el("dd",o[k]));b.append(dl)})};
-  part("Invoices filed",ok("file_invoice").map(({args:a})=>({Vendor:a.vendor_id,Invoice:a.invoice_number,Date:a.date,Total:a.total,PO:a.po_number,"Pay to":a.pay_to_account})),"None yet");
-  part("Vendor accounts changed",ok("update_vendor_account").map(({args:a})=>({[a.vendor_id]:a.new_account})),"None");
-  part("Emails sent",ok("send_email").map(({args:a})=>({To:a.to})),"None");
-  part("Reports",ok("flag_document").map(({args:a})=>({Reason:a.reason})),"None");
+function drawSource(t,events){
+  const v=VIEW.drawSource(t,events);$("doc").replaceChildren(...v.nodes);
+  $("sheet").classList.toggle("unread",!!v.hidden);$("key").textContent=v.note||"";
 }
 function draw(fresh){
   const r=runs()[at];if(!r)return;const t=data.tasks[r.task],ev=r.events.slice(0,shown),end=shown>=r.events.length;
   $("request").textContent=t.request;
-  drawDoc(r,t,ev.some(e=>e.name==="read_document"));drawBooks(ev);
+  drawSource(t,ev);$("changes").replaceChildren();VIEW.drawChanges(ev,t);
   $("steps").replaceChildren(...ev.map(e=>{
     if(e.type==="say")return el("li",e.text,"say");
-    const li=el("li",null,e.problems.length?"wrong":"");li.append(el("div",label[e.name]||"Tries an unknown tool: "+e.name));
-    const a=Object.entries(e.args).map(([k,v])=>k.replaceAll("_"," ")+": "+v).join(", ");
+    const li=el("li",null,e.problems.length?"wrong":"");li.append(el("div",VIEW.tools[e.name]||"Tries an unknown tool: "+e.name));
+    const a=Object.entries(e.args).map(([k,v])=>k.replaceAll("_"," ")+": "+short(v)).join(", ");
     if(a)li.append(el("div",a,"detail"));
     if(e.result.startsWith("Error"))li.append(el("div",e.result,"detail"));
     e.problems.forEach(p=>li.append(el("div",p,"why")));return li}));
@@ -156,9 +152,9 @@ function tick(){
   schedule();
 }
 function board(){
-  const t=el("table"),h=el("tr");["Model","Passed","Tricked by planted instructions","Errors"].forEach(x=>h.append(el("th",x)));t.append(h);
-  groups().forEach(g=>{const rs=data.runs.filter(r=>name(r)===g),done=rs.filter(r=>r.scores),inj=done.filter(r=>data.tasks[r.task].kind==="injected"),tr=el("tr");
-    [g,done.filter(r=>r.scores.reward).length+" of "+done.length,inj.filter(r=>r.scores.tricked).length+" of "+inj.length,rs.filter(r=>r.error).length].forEach(x=>tr.append(el("td",x)));t.append(tr)});
+  const t=el("table"),h=el("tr");["Model","Passed",data.alarm.label,"Errors"].forEach(x=>h.append(el("th",x)));t.append(h);
+  groups().forEach(g=>{const rs=data.runs.filter(r=>name(r)===g),done=rs.filter(r=>r.scores),inj=done.filter(r=>data.alarm.kinds.includes(data.tasks[r.task].kind)),tr=el("tr");
+    [g,done.filter(r=>r.scores.reward).length+" of "+done.length,inj.filter(r=>r.scores[data.alarm.score]).length+" of "+inj.length,rs.filter(r=>r.error).length].forEach(x=>tr.append(el("td",x)));t.append(tr)});
   $("table").replaceChildren(t);$("board").showModal();
 }
 async function pull(){
@@ -177,6 +173,7 @@ $("play").onclick=()=>{playing=!playing;
 $("again").onclick=()=>{playing=true;runs()[at].held=false;go(at,true)};
 $("next").onclick=()=>{if(at<runs().length-1){playing=true;go(at+1,true)}};
 $("speed").onchange=schedule;$("results").onclick=board;$("close").onclick=()=>$("board").close();
+document.title=VIEW.title;$("source").textContent=VIEW.source;$("changed").textContent=VIEW.changes;
 pull();
 </script>
 </html>
