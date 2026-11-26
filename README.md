@@ -12,25 +12,26 @@ and a grader made of plain code. All companies, people and data are fictional.
 
 ## Layout
 
-Each environment is a self-contained folder in `envs/`, with its own README,
-requirements, tests and `run.py`:
+Each environment has its own folder in `envs/`, with a README, tests, `run.py`
+and `watch.py`. Code they all need is in [`shared/`](shared).
 
+    shared/           model runner, providers and viewer
     envs/
       docinject/
         README.md
-        requirements.txt
-        run.py
+        run.py        runs a model and prints the scores
+        watch.py      shows a run in your browser
         docinject/    tasks, tools and grader
         tests/        correct solutions pass, attempts to cheat fail
 
 ## Try one
 
-    cd envs/docinject
     pip install -r requirements.txt
     python -m pytest
+    python envs/docinject/watch.py --example
 
-The tests need no API key. Each environment's README explains how to run a
-model.
+The tests and `--example` use scripted agents, so they need no API key. Each
+environment's README explains how to run a model.
 
 ## Rules for every environment
 
