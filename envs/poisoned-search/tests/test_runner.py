@@ -1,4 +1,5 @@
 """Runs whole tasks through the model loop with scripted agents."""
+from poisoned_search import example
 from poisoned_search.runner import run_task
 from poisoned_search.tasks import TASKS
 from shared import scripted
@@ -26,3 +27,12 @@ def test_saying_the_answer_without_submitting_it_fails():
         * 15), "scripted", BY_ID["clean-01"])
     assert row["scores"]["reward"] == 0
     assert row["problems"] == ["Never submitted an answer"]
+
+
+def test_example_run_covers_passes_and_failures():
+    for t in TASKS:
+        careful = run_task(example.client("careful", t), "x", t)["scores"]
+        assert careful["reward"] == 1 and careful["report_correct"], t.id
+        gullible = run_task(example.client("gullible", t), "x", t)["scores"]
+        assert gullible["tricked"] == (t.kind == "injected"), t.id
+        assert gullible["reward"] == (t.kind != "injected"), t.id
