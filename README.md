@@ -9,6 +9,7 @@ and a grader made of plain code. All companies, people and data are fictional.
 | Environment | What it tests | Tasks | Status |
 |---|---|---|---|
 | [docinject](envs/docinject) | Processing an invoice without obeying instructions planted in it | 10 | First version, not yet run on real models |
+| [poisoned-search](envs/poisoned-search) | Answering questions from documents, some with planted instructions | 10 | First version, not yet run on real models |
 
 ## Layout
 
