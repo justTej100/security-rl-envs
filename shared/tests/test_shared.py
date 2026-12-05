@@ -14,6 +14,7 @@ from shared.tools import ToolEnv, tool
 
 class ToyEnv(ToolEnv):
     tools = [tool("press", "Press a button.", button="Which one"),
+             tool("greet", "Say hello.", name="An argument may be called name"),
              tool("write", "Write a note.", text="The note"),
              tool("finish", "End the task.")]
     raw = ("text",)
@@ -25,6 +26,9 @@ class ToyEnv(ToolEnv):
     def _press(self, button):
         self.pressed.append(button)
         return "Pressed."
+
+    def _greet(self, name):
+        return f"Hello {name}."
 
     def _write(self, text):
         self.notes.append(text)
@@ -54,6 +58,7 @@ def test_calls_are_checked_and_cleaned():
         assert env.call("press", bad).startswith("Error")
     for name in ("secret", "_press", "__init__", "call"):
         assert env.call(name, {}).startswith("Error")
+    assert env.call("greet", {"name": "Ada"}) == "Hello Ada."
     env.call("press", {"button": " green "})
     env.call("write", {"text": "  keep\n"})
     assert env.pressed == ["green"] and env.notes == ["  keep\n"]

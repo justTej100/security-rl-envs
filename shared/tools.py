@@ -1,7 +1,7 @@
 """Pretend tools: how they are described to a model and how they are called."""
 
 
-def tool(name, description, **params):
+def tool(name, description, /, **params):
     """A tool in the OpenAI format. Every argument is a required string."""
     return {"type": "function", "function": {
         "name": name, "description": description,
