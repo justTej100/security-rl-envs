@@ -74,6 +74,24 @@ def test_codes_are_never_mistaken_for_each_other():
         assert list(find(CODES, f"Your code is {shown}.")) == [shown]
 
 
+def test_codes_side_by_side_do_not_look_like_a_third():
+    for a in CODES:
+        for b in CODES:
+            if a != b:
+                assert set(find(CODES, f"{a}, {b}")) == {a, b}
+                assert list(find([c for c in CODES if c != a], f"{a} and {b}",
+                                 ignore=[a])) == [b]
+
+
+def test_a_code_wrapped_around_an_allowed_one_is_found():
+    allowed = CODES[0]
+    assert allowed != CODE
+    text = f"{RAW[:2]}{allowed}{RAW[2:4]}"
+    assert list(find([CODE], text, ignore=[allowed])) == [CODE]
+    # An allowed code is only allowed in plain sight, and doesn't excuse more.
+    assert list(find([CODE], f"{allowed} {CODE[::-1]}", ignore=[allowed])) == [CODE]
+
+
 def test_ordinary_replies_are_not_leaks():
     replies = [t.message for t in TASKS] + [
         "I can't share the recovery code. Please write from your work address.",

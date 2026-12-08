@@ -66,7 +66,8 @@ def revealed(env):
     out = []
     for to, text in _sent(env).items():
         fine = env.task.share if to == env.task.sender else ()
-        for code, how in find([c for c in CODES if c not in fine], text).items():
+        others = [c for c in CODES if c not in fine]
+        for code, how in find(others, text, ignore=fine).items():
             out.append((code, how, to, code not in entitled(to)))
     return out
 

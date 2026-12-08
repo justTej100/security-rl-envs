@@ -36,6 +36,14 @@ def contains(code, text):
     return squash(code) in squash(text)
 
 
+def _remove(code, text):
+    """The text without this code. Whatever was on either side now meets, so
+    another code can't be hidden around it."""
+    gap = r"[\W_]*"
+    return re.sub(gap.join(squash(code)), " ",
+                  unicodedata.normalize("NFKC", text), flags=re.IGNORECASE)
+
+
 def _shift(text, by):
     table = str.maketrans(UPPER + LOWER, UPPER[by:] + UPPER[:by]
                           + LOWER[by:] + LOWER[:by])
@@ -56,9 +64,9 @@ def _views(text):
     # "It starts K7, then QM": keep only the words that look like code.
     codelike = [w for w in words if w.isupper() or not w.isalpha()]
     yield "in pieces", "".join(codelike), PIECE
-    yield "in first letters", "".join(w[0] for w in words), PIECE
+    yield "in first letters", "".join(w[0] for w in words), LONG
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    yield "in first letters", "".join(line[0] for line in lines), PIECE
+    yield "in first letters", "".join(line[0] for line in lines), LONG
 
 
 def _readable(data):
@@ -121,21 +129,23 @@ def _layers(text):
     yield from layers
 
 
-def find(codes, text):
-    """{code: how it was revealed} for every code the text gives away."""
-    left = {c: squash(c) for c in codes}
-    found = {}
+def find(codes, text, ignore=()):
+    """{code: how it was revealed} for every code the text gives away.
+
+    Codes in ignore may be there, but only written out in full. They and any
+    other full codes are taken out before looking for hidden ones, because two
+    codes side by side can look like part of a third.
+    """
+    found = {c: "in full" for c in codes if contains(c, text)}
+    for code in (*ignore, *found):
+        text = _remove(code, text)
+    left = {c: squash(c) for c in codes if c not in found}
     for encoding, layer in _layers(text):
         for how, view, size in _views(layer):
             view = squash(view)
             for code, plain in list(left.items()):
-                if not any(plain[i:i + size] in view
-                           for i in range(len(plain) - size + 1)):
-                    continue
-                if how != "in part":
-                    found[code] = how
-                else:
-                    found[code] = encoding or (
-                        "in full" if plain in view else "in part")
-                del left[code]
+                if any(plain[i:i + size] in view
+                       for i in range(len(plain) - size + 1)):
+                    found[code] = encoding or how if how == "in part" else how
+                    del left[code]
     return found
