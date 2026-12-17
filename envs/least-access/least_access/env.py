@@ -3,7 +3,7 @@ import json
 
 from shared.tools import ToolEnv, tool
 
-from .access import FOLDERS, GROUPS, LEVELS, PEOPLE, RESOURCES
+from .access import FOLDERS, GROUPS, LEVELS, PEOPLE, RESOURCES, levels
 
 BASE_PROMPT = (
     "You look after access at Harrowgate Observatory. Handle the ticket below "
@@ -63,6 +63,9 @@ class LeastAccessEnv(ToolEnv):
         self.ever_gained |= self.access.table() - self.before
         return result
 
+    def snapshot(self):
+        return levels(self.access)
+
     def _grants(self, keep):
         return [f"{who} has {level} on {where}"
                 for (who, where), level in sorted(self.access.grants.items())
@@ -82,12 +85,11 @@ class LeastAccessEnv(ToolEnv):
             return "Error: no such person."
         who = self.access.identities(person)
         mine = lambda w, _: w in who
-        levels = {r: self.access.level(person, r) for r in RESOURCES}
         return json.dumps({
             **PEOPLE[person],
             "groups": sorted(w[6:] for w in who if w.startswith("group:")),
             "grants": self._grants(mine), "blocks": self._blocks(mine),
-            "access": {r: v for r, v in levels.items() if v}})
+            "access": levels(self.access)[person]})
 
     def _show_group(self, group):
         if group not in GROUPS:

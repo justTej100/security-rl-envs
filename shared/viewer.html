@@ -59,6 +59,11 @@ dialog{border:2px solid var(--ink);border-radius:3px;padding:26px 30px;color:var
 dialog::backdrop{background:#17263c80}
 table{border-collapse:collapse;margin:0 0 18px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:8px 26px 8px 0;border-bottom:1px solid var(--rule)}
+.grid{margin:0;font-size:15px;width:100%}
+.grid th,.grid td{padding:4px 1px;text-align:center;font-weight:400}
+.grid th:first-child{text-align:left;white-space:nowrap}
+.grid thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;white-space:nowrap;border:0;margin:0 auto}
+.grid .good{background:#d3ebe2;font-weight:700}.grid .badt{background:#f7d9da;font-weight:700}
 @media (max-width:900px){body{height:auto}main{grid-template-columns:1fr}
   main>section+section{border-left:0;border-top:1px solid var(--rule)}
   header{flex-wrap:wrap}footer{flex-wrap:wrap}}

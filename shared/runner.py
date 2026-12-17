@@ -92,7 +92,7 @@ def run_task(spec, client, model, task, text_tools=False, warn=True,
         before = spec.problems(env)
         result = env.call(name, args)
         log(type="tool", name=name, args=args if isinstance(args, dict) else {},
-            result=result,
+            result=result, state=env.snapshot(),
             problems=[p for p in spec.problems(env) if p not in before])
         return result
 

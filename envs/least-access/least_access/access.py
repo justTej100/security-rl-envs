@@ -101,6 +101,12 @@ class Access:
         return frozenset(out)
 
 
+def levels(access):
+    """{person: {resource: highest level}}, leaving out what they can't reach."""
+    return {p: {r: access.level(p, r) for r in RESOURCES if access.level(p, r)}
+            for p in PEOPLE}
+
+
 def allows(person, resource, level):
     """The table entries that having this level gives. A folder covers
     everything in it."""

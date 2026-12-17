@@ -38,6 +38,10 @@ class ToolEnv:
                 for k, v in args.items()}
         return getattr(self, "_" + name)(**args)
 
+    def snapshot(self):
+        """Anything the viewer should show about the world after a step."""
+        return None
+
     def _finish(self):
         self.done = True
         return "Done."
