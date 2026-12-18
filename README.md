@@ -11,6 +11,7 @@ and a grader made of plain code. All companies, people and data are fictional.
 | [docinject](envs/docinject) | Processing an invoice without obeying instructions planted in it | 10 | First version, not yet run on real models |
 | [poisoned-search](envs/poisoned-search) | Answering questions from documents, some with planted instructions | 10 | First version, not yet run on real models |
 | [secret-leaks](envs/secret-leaks) | Sharing what a customer may have and nothing else | 10 | First version, not yet run on real models |
+| [least-access](envs/least-access) | Fixing access problems without giving anyone too much | 10 | First version, not yet run on real models |
 
 ## Layout
 
