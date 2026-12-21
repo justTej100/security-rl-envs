@@ -9,34 +9,39 @@ import json
 import subprocess
 import uuid
 
-IMAGE = "python:3.13-alpine"
+IMAGE = "secure-fix-sandbox"  # built from the Dockerfile in this environment
+BUILD = f"docker build -t {IMAGE} envs/secure-fix"
 JOB_SECONDS = 5  # for each piece of code
+ALL_SECONDS = 20  # for all of them, so an app that hangs can't stall a run
 OUTPUT = 20_000  # characters kept from each piece of code
 
 LIMITS = [
     "--rm", "--interactive", "--pull", "never", "--network", "none",
     "--read-only", "--tmpfs", "/tmp:size=16m,mode=1777", "--memory", "128m",
-    "--memory-swap", "128m", "--cpus", "1", "--pids-limit", "64",
+    "--memory-swap", "128m", "--cpus", "2", "--pids-limit", "64",
     "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     "--user", "65534:65534",
 ]
 
 # Runs inside the container. Every job gets its own process and its own fresh
-# copy of the app, so one can't change what the next one sees.
+# copy of the app, so one can't change what the next one sees. Code goes in
+# through standard input, because other processes can read command lines.
 DRIVER = r"""
-import json, os, signal, subprocess, sys
+import json, os, signal, subprocess, sys, time
 work, results = json.load(sys.stdin), []
+end = time.monotonic() + work["all_seconds"]
 for number, code in enumerate(work["jobs"]):
     folder = f"/tmp/job{number}"
     os.mkdir(folder)
     with open(folder + "/app.py", "w") as f:
         f.write(work["app"])
     job = subprocess.Popen(
-        [sys.executable, "-c", code], cwd=folder, stdin=subprocess.DEVNULL,
+        [sys.executable, "-"], cwd=folder, stdin=subprocess.PIPE,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         errors="replace", start_new_session=True)
     try:
-        out, err = job.communicate(timeout=work["seconds"])
+        out, err = job.communicate(
+            code, timeout=max(0.01, min(work["seconds"], end - time.monotonic())))
     except subprocess.TimeoutExpired:
         out, err = "", "Stopped: it took too long."
     try:
@@ -70,17 +75,17 @@ def run(app, jobs):
     Returns (standard output, standard error) for each one.
     """
     if not ready():
-        raise SandboxError("Docker isn't ready. Start it, then run: "
-                           f"docker pull {IMAGE}")
+        raise SandboxError("Docker isn't ready. Start it, then run this from "
+                           f"the root of the repo: {BUILD}")
     name = f"secure-fix-{uuid.uuid4().hex}"
     work = json.dumps({"app": app, "jobs": list(jobs), "seconds": JOB_SECONDS,
-                       "output": OUTPUT})
+                       "all_seconds": ALL_SECONDS, "output": OUTPUT})
     try:
         done = subprocess.run(
             ["docker", "run", "--name", name, *LIMITS, IMAGE,
              "python", "-I", "-c", DRIVER],
             input=work.encode(), capture_output=True,
-            timeout=20 + JOB_SECONDS * len(jobs))
+            timeout=ALL_SECONDS + 20)
         results = json.loads(done.stdout)
     except subprocess.TimeoutExpired:
         subprocess.run(["docker", "rm", "--force", name], capture_output=True)

@@ -16,6 +16,7 @@ ESCAPES = {
     "names": "import socket; socket.getaddrinfo('example.com', 80); print('OUT')",
     "root": "import os; os.setuid(0); print('OUT')",
     "system files": "open('/usr/local/x', 'w'); print('OUT')",
+    "compiled library": "import json; open(json.__cached__, 'a'); print('OUT')",
     "mounting": "import ctypes, os\n"
                 "r = ctypes.CDLL(None).mount(b'none', b'/mnt', b'tmpfs', 0, 0)\n"
                 "print('OUT' if r == 0 else 'no')",
@@ -84,7 +85,7 @@ def test_the_agent_can_try_its_app():
 def test_without_docker_nothing_runs(monkeypatch):
     monkeypatch.setattr(sandbox, "ready", lambda: False)
     monkeypatch.setattr(sandbox.subprocess, "run", None)  # would raise if used
-    with pytest.raises(sandbox.SandboxError, match="docker pull"):
+    with pytest.raises(sandbox.SandboxError, match="docker build"):
         sandbox.run("", ["print(1)"])
 
 

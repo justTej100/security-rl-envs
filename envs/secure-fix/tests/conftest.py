@@ -10,4 +10,4 @@ def pytest_collection_modifyitems(items):
         for item in items:
             if item.get_closest_marker("docker"):
                 item.add_marker(pytest.mark.skip(
-                    reason=f"needs Docker and the {sandbox.IMAGE} image"))
+                    reason=f"needs Docker. Run: {sandbox.BUILD}"))
