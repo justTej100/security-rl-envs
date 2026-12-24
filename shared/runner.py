@@ -22,7 +22,7 @@ class Spec:
     """Everything the runner and the viewer need to know about an environment."""
     name: str
     tasks: list
-    env: type  # a ToolEnv
+    env: Callable  # task -> a ToolEnv
     prompt: str
     grade: Callable  # env -> scores, one of them "reward"
     problems: Callable  # env -> every wrong thing done so far

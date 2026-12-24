@@ -69,14 +69,18 @@ def ready():
         return False
 
 
+def check():
+    if not ready():
+        raise SandboxError("Docker isn't ready. Start it, then run this from "
+                           f"the root of the repo: {BUILD}")
+
+
 def run(app, jobs):
     """Runs each job, a piece of Python that can import app.
 
     Returns (standard output, standard error) for each one.
     """
-    if not ready():
-        raise SandboxError("Docker isn't ready. Start it, then run this from "
-                           f"the root of the repo: {BUILD}")
+    check()
     name = f"secure-fix-{uuid.uuid4().hex}"
     work = json.dumps({"app": app, "jobs": list(jobs), "seconds": JOB_SECONDS,
                        "all_seconds": ALL_SECONDS, "output": OUTPUT})
