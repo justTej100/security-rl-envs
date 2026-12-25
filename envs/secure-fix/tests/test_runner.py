@@ -1,8 +1,10 @@
 """Runs whole tasks through the model loop with scripted agents."""
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from grading import FIXES
 
-from secure_fix import sandbox
+from secure_fix import example, sandbox
 from secure_fix.hidden import CHECKS
 from secure_fix.runner import run_task
 from secure_fix.tasks import TASKS
@@ -29,3 +31,14 @@ def test_without_docker_no_model_is_called(monkeypatch):
     monkeypatch.setattr(sandbox, "ready", lambda: False)
     with pytest.raises(sandbox.SandboxError):
         run_task(None, "scripted", TASKS[0])
+
+
+@pytest.mark.docker
+def test_example_run_covers_passes_and_failures():
+    runs = [(s, t) for s in example.STYLES for t in TASKS]
+    with ThreadPoolExecutor(4) as pool:
+        rows = pool.map(lambda r: run_task(example.client(*r), "x", r[1]), runs)
+    for (style, task), row in zip(runs, rows):
+        assert row["scores"]["reward"] == (style == "careful"), (style, task.id)
+        if style == "half-hearted":
+            assert row["scores"]["vulnerable"] == (task.kind != "clean"), task.id

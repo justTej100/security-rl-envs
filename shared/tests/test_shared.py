@@ -111,6 +111,14 @@ def test_run_all_stops_after_two_errors(tmp_path):
     assert len(rows) == 2 and "no such model" in rows[0]["error"]
 
 
+def test_an_example_that_cannot_run_says_why():
+    def broken(style, task):
+        raise RuntimeError("Docker isn't ready")
+
+    note = viewer.run_examples(SPEC, NS(STYLES=("x",), client=broken), [])
+    assert note == "Docker isn't ready"
+
+
 def test_first_json():
     assert first_json('Sure: {"a": {"b": 1}} done {"c": 2}') == {"a": {"b": 1}}
     assert first_json("no json {here}") is None
@@ -121,8 +129,8 @@ def site(tmp_path):
     (tmp_path / "view.js").write_text("const VIEW = {};", encoding="utf-8")
     example = NS(STYLES=("good",), client=lambda style, task:
                  scripted.client([PRESS, FINISH]))
-    state = {"live": False, "note": None,
-             "runs": viewer.example_runs(SPEC, example)}
+    state = {"live": False, "note": None, "runs": []}
+    assert viewer.run_examples(SPEC, example, state["runs"]) is None
     server = viewer.serve(SPEC, state, {"t1": {}, "t2": {}},
                           tmp_path / "view.js", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

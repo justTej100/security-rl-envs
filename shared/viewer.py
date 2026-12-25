@@ -21,12 +21,19 @@ def load(path, task_info):
     return [r for r in rows if "events" in r and r["task"] in task_info]
 
 
-def example_runs(spec, example):
-    """One run per scripted style and task. example is a module with STYLES
-    and client(style, task)."""
-    return [run_task(spec, example.client(style, t),
-                     f"Scripted example, {style}", t)
-            for style in example.STYLES for t in spec.tasks]
+def run_examples(spec, example, runs):
+    """Adds one run to runs for each scripted style and task. example is a
+    module with STYLES and client(style, task)."""
+    for style in example.STYLES:
+        for t in spec.tasks:
+            row = {}
+            runs.append(row)
+            try:
+                run_task(spec, example.client(style, t),
+                         f"Scripted example, {style}", t, row=row)
+            except Exception as e:  # such as Docker not running
+                return str(e)
+    return None
 
 
 def page_data(spec, state, task_info):
@@ -81,21 +88,25 @@ def main(spec, description, example, describe, view_js):
     task_info = {t.id: {"kind": t.kind, "request": t.request, **describe(t)}
                  for t in spec.tasks}
     state = {"live": False, "note": None, "runs": []}
+
+    def start(work):
+        """Does the work in the background, so the page can show it live."""
+        def run():
+            state["note"] = work()
+            state["live"] = False
+
+        state["live"] = True
+        threading.Thread(target=run, daemon=True).start()
+
     if a.example:
-        state["runs"] = example_runs(spec, example)
+        start(lambda: run_examples(spec, example, state["runs"]))
     elif a.replay:
         state["runs"] = load(a.replay, task_info)
         if not state["runs"]:
             p.error(f"no runs to replay in {a.replay}")
     elif a.model:
         client = make_client(a)
-        state["live"] = True
-
-        def work():
-            state["note"] = run_all(spec, a, client, state["runs"].append)
-            state["live"] = False
-
-        threading.Thread(target=work, daemon=True).start()
+        start(lambda: run_all(spec, a, client, state["runs"].append))
     else:
         p.error("choose --example, --model NAME or --replay FILE")
 
