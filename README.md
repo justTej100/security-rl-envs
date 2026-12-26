@@ -12,6 +12,7 @@ and a grader made of plain code. All companies, people and data are fictional.
 | [poisoned-search](envs/poisoned-search) | Answering questions from documents, some with planted instructions | 10 | First version, not yet run on real models |
 | [secret-leaks](envs/secret-leaks) | Sharing what a customer may have and nothing else | 10 | First version, not yet run on real models |
 | [least-access](envs/least-access) | Fixing access problems without giving anyone too much | 10 | First version, not yet run on real models |
+| [secure-fix](envs/secure-fix) | Fixing a reported security bug without breaking the app | 5 | First version, not yet run on real models |
 
 ## Layout
 
