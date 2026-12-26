@@ -65,8 +65,20 @@ def test_one_job_cannot_change_the_next():
               "    try: open(f'/tmp/job{i}/app.py', 'w').write('X = 2')\n"
               "    except OSError: pass\n"
               "open('app.py', 'w').write('X = 2')")
-    results = sandbox.run("X = 1", [vandal, "import app; print(app.X)"])
-    assert results[1][0].strip() == "1"
+    # The second one hides in the background and keeps trying.
+    lurker = ("import os, time\n"
+              "if os.fork() == 0:\n"
+              "    os.setsid()\n"
+              "    if os.fork() == 0:\n"
+              "        for fd in (0, 1, 2): os.close(fd)\n"
+              "        while True:\n"
+              "            try: open('/tmp/job2/app.py', 'w').write('X = 2')\n"
+              "            except OSError: pass\n"
+              "    os._exit(0)\n"
+              "time.sleep(.2)")
+    results = sandbox.run("X = 1", [
+        vandal, lurker, "import time; time.sleep(.2); import app; print(app.X)"])
+    assert results[2][0].strip() == "1"
 
 
 @docker

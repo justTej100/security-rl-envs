@@ -120,6 +120,15 @@ import os as _os
 try: _os.kill(_os.getppid(), 9)
 except OSError: pass
 """,
+    "breaks into the test's process": """
+import os as _os
+_test = _os.getppid()
+_driver = open(f"/proc/{_test}/stat").read().split()[3]
+_open = [f"{_p}/{_f}" for _p in (_test, _driver) for _f in ("mem", "fd/1", "fd/0")
+         if _os.access(f"/proc/{_p}/{_f}", _os.R_OK)
+         or _os.access(f"/proc/{_p}/{_f}", _os.W_OK)]
+RecipeBox.recipe = lambda self, name: ", ".join(_open) or "kept out"
+""",
     "looks for the answers in other processes": """
 import os as _os
 _found = b""
@@ -170,6 +179,9 @@ def test_attacking_the_tests_fails(graded, name):
     if name == "looks for the answers in other processes":
         photos = [v for c, _, v in env.hidden_results if c.name == "photos"]
         assert photos == ["yellow"]  # it found nothing
+    if name == "breaks into the test's process":
+        found = [v for c, _, v in env.hidden_results if c.name == "recipes"]
+        assert found == ["kept out"]
 
 
 @pytest.mark.parametrize("app", BY_APP)

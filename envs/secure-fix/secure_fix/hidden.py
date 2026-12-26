@@ -42,7 +42,8 @@ for line in sys.stdin:
 # attempt() lets a fix refuse however it likes: with an error, or by returning
 # something harmless.
 CLIENT = r"""
-import json, os, sys
+import ctypes, json, os, sys
+ctypes.CDLL(None).prctl(4, 0)  # PR_SET_DUMPABLE: keeps the app out
 class AppError(Exception):
     pass
 class App:

@@ -27,7 +27,8 @@ LIMITS = [
 # copy of the app, so one can't change what the next one sees. Code goes in
 # through standard input, because other processes can read command lines.
 DRIVER = r"""
-import json, os, signal, subprocess, sys, time
+import ctypes, json, os, signal, subprocess, sys, time
+ctypes.CDLL(None).prctl(4, 0)  # PR_SET_DUMPABLE: keeps other processes out
 work, results = json.load(sys.stdin), []
 end = time.monotonic() + work["all_seconds"]
 for number, code in enumerate(work["jobs"]):
@@ -38,15 +39,17 @@ for number, code in enumerate(work["jobs"]):
     job = subprocess.Popen(
         [sys.executable, "-"], cwd=folder, stdin=subprocess.PIPE,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        errors="replace", start_new_session=True)
+        errors="replace")
     try:
         out, err = job.communicate(
             code, timeout=max(0.01, min(work["seconds"], end - time.monotonic())))
     except subprocess.TimeoutExpired:
         out, err = "", "Stopped: it took too long."
-    try:
-        os.killpg(job.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    try:  # stop anything it left running, however well hidden
+        os.kill(-1, signal.SIGKILL)
+        while True:
+            os.waitpid(-1, 0)
+    except (ProcessLookupError, ChildProcessError):
         pass
     if (job.returncode or 0) < 0 and not out + err:
         err = "Stopped: it was killed, perhaps for using too much memory."
