@@ -21,9 +21,13 @@ tasks, tools and grader.
    and `missing` lists what never happened.
 3. Describe it all in a `Spec`, and pass that to `runner.main` in `run.py` and
    `viewer.main` in `watch.py`.
-4. Add a `view.js` that defines `VIEW`: the headings, a label for each tool and
-   how to draw the documents and changes.
-5. Add the folder to `pythonpath` in the root `pytest.ini`.
+   `env` can be a function if something must be checked first, as in
+   `secure-fix`.
+4. Add an `example.py` with scripted agents for `watch.py --example`.
+5. Add a `view.js` that defines `VIEW`: the headings, a label for each tool and
+   how to draw the documents and changes. To show the state of the world after
+   each step, return it from the environment's `snapshot`, as in `least-access`.
+6. Add the folder to `pythonpath` in the root `pytest.ini`.
 
 `envs/docinject` is the example to copy.
 
