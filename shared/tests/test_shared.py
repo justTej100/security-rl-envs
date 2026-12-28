@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from shared import scripted, viewer
+from shared import runner, scripted, viewer
 from shared.runner import Spec, first_json, run_all, run_task
 from shared.tools import ToolEnv, tool
 
@@ -109,6 +109,19 @@ def test_run_all_stops_after_two_errors(tmp_path):
     a, rows = options(tmp_path, repeats=5), []
     assert "Stopped" in run_all(SPEC, a, client, on_done=rows.append)
     assert len(rows) == 2 and "no such model" in rows[0]["error"]
+
+
+def test_run_py_prints_each_result_and_a_summary(tmp_path, monkeypatch, capsys):
+    red = ("", "press", {"button": "red"})
+    monkeypatch.setattr(runner, "make_client", lambda a: scripted.client(
+        [PRESS, FINISH, red, FINISH]))
+    monkeypatch.setattr("sys.argv", ["run.py", "--model", "x", "--out",
+                                     str(tmp_path / "out.jsonl")])
+    runner.main(SPEC, "Runs the toy.")
+    lines = [" ".join(line.split()) for line in
+             capsys.readouterr().out.splitlines()]
+    assert lines == ["t1 passed", "t2 BAD Pressed red; Never pressed green", "",
+                     "clean passed 1/1", "trap passed 0/1, bad 1/1"]
 
 
 def test_an_example_that_cannot_run_says_why():
